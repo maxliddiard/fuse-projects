@@ -179,7 +179,7 @@ export function ConnectEmailPrompt({ onWhatsAppConnected }: ConnectEmailPromptPr
         {waSyncing && (
           <div className="border border-border bg-card p-6 text-center">
             <p className="text-sm text-muted-foreground">
-              Your WhatsApp conversations will be analyzed automatically once the import completes.
+              Analyzing your WhatsApp conversations…
             </p>
           </div>
         )}

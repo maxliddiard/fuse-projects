@@ -91,7 +91,7 @@ function AccountProjectsPanel({
   const isRunning = run?.status === "RUNNING";
   const isSyncing = syncStatus?.syncStatus === "SYNCING";
   const isBusy = isRunning || isSyncing || waImporting;
-  const isActive = isRunning || isSyncing;
+  const isActive = isRunning || isSyncing || waImporting;
 
   const { projects, loading: projectsLoading, refetch: refetchProjects } = useProjects(accountId, isActive, sourceType);
 
@@ -171,7 +171,7 @@ function AccountProjectsPanel({
       ) : projects.length === 0 && waImporting ? (
         <div className="border border-border bg-card p-6 text-center">
           <p className="text-sm text-muted-foreground">
-            Your WhatsApp conversations will be analyzed automatically once the import completes.
+            Analyzing your WhatsApp conversations…
           </p>
         </div>
       ) : (
@@ -372,7 +372,7 @@ function ConnectWhatsAppPanel({
         {isSyncing && (
           <div key="sync-card" className="border border-border bg-card p-6 text-center">
             <p className="text-sm text-muted-foreground">
-              Your WhatsApp conversations will be analyzed automatically once the import completes.
+              Analyzing your WhatsApp conversations…
             </p>
           </div>
         )}
@@ -496,7 +496,7 @@ export function ProjectsContainer() {
         <div className={activeTab !== "WHATSAPP" ? "hidden" : ""}>
           <ConnectWhatsAppPanel
             onConnected={refetchWa}
-            onImportStarted={() => setWaImporting(true)}
+            onImportStarted={() => { setWaImporting(true); refetchWa(); }}
           />
         </div>
       )}

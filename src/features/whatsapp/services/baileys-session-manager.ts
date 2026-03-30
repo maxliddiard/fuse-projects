@@ -21,6 +21,8 @@ interface Session {
   qrCode: string | null;
   historyService: HistorySyncService;
   syncTimeoutId: ReturnType<typeof setTimeout> | null;
+  interimPipelinePromise: Promise<string> | null;
+  interimTimeoutId: ReturnType<typeof setTimeout> | null;
   ownPhone: string | null;
   error: string | null;
 }
@@ -62,6 +64,8 @@ class BaileysSessionManagerSingleton {
       qrCode: null,
       historyService,
       syncTimeoutId: null,
+      interimPipelinePromise: null,
+      interimTimeoutId: null,
       ownPhone: null,
       error: null,
     };
@@ -170,6 +174,7 @@ class BaileysSessionManagerSingleton {
             newChats,
             newContacts,
           );
+          this.scheduleInterimPipeline(session);
         }
       });
     };
@@ -184,6 +189,29 @@ class BaileysSessionManagerSingleton {
     }
   }
 
+  private scheduleInterimPipeline(session: Session) {
+    if (session.interimTimeoutId || session.interimPipelinePromise) return;
+    if (session.historyService.progress < 50) return;
+
+    session.interimTimeoutId = setTimeout(async () => {
+      session.interimTimeoutId = null;
+      if (session.status !== "syncing") return;
+
+      console.log(
+        `[BaileysSession] Running interim pipeline for ${session.accountId} (${session.historyService.progress} messages so far)`,
+      );
+
+      session.interimPipelinePromise = PipelineOrchestrator.runForWhatsAppAccount(session.accountId);
+      try {
+        await session.interimPipelinePromise;
+      } catch (err) {
+        console.error("Interim WhatsApp pipeline failed:", err);
+      } finally {
+        session.interimPipelinePromise = null;
+      }
+    }, 10_000);
+  }
+
   private resetSyncTimeout(session: Session) {
     if (session.syncTimeoutId) {
       clearTimeout(session.syncTimeoutId);
@@ -194,6 +222,14 @@ class BaileysSessionManagerSingleton {
       console.log(
         `[BaileysSession] History sync complete for ${session.accountId}: ${session.historyService.progress} messages`,
       );
+
+      if (session.interimTimeoutId) {
+        clearTimeout(session.interimTimeoutId);
+        session.interimTimeoutId = null;
+      }
+      if (session.interimPipelinePromise) {
+        await session.interimPipelinePromise.catch(() => {});
+      }
 
       try {
         await prisma.whatsAppAccount.update({
@@ -242,6 +278,9 @@ class BaileysSessionManagerSingleton {
 
     if (session.syncTimeoutId) {
       clearTimeout(session.syncTimeoutId);
+    }
+    if (session.interimTimeoutId) {
+      clearTimeout(session.interimTimeoutId);
     }
 
     try {
