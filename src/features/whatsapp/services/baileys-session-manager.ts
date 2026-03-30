@@ -99,9 +99,6 @@ class BaileysSessionManagerSingleton {
           console.log(`[BaileysSession] Connected as ${rawJid}`);
 
           let dbAccountId = accountId;
-          if (!dbAccountId && !session.accountId.startsWith("pending_") === false) {
-            // Only create account if we haven't already re-keyed
-          }
           if (session.accountId.startsWith("pending_")) {
             const account = await prisma.whatsAppAccount.upsert({
               where: {

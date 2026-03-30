@@ -37,9 +37,8 @@ import {
   startHistoryImport,
   stopHistoryImport,
   updateWhatsAppAccountPrompt,
-  type HistorySessionStatus,
-  type WhatsAppAccountDTO,
 } from "../services/whatsapp-settings-client-service";
+import type { HistorySessionStatus, WhatsAppAccountDTO } from "../types";
 
 function HistoryImportStep({ onComplete }: { onComplete: () => void }) {
   const [sessionAccountId, setSessionAccountId] = useState<string | null>(null);

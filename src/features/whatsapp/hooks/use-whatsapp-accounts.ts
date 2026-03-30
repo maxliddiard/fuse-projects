@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  fetchWhatsAppAccounts,
-  type WhatsAppAccountDTO,
-} from "../services/whatsapp-settings-client-service";
+import { fetchWhatsAppAccounts } from "../services/whatsapp-settings-client-service";
+import type { WhatsAppAccountDTO } from "../types";
 
 export function useWhatsAppAccounts() {
   const [accounts, setAccounts] = useState<WhatsAppAccountDTO[]>([]);

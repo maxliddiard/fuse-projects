@@ -14,12 +14,6 @@ function getWhatsAppConfig() {
   return { appId, appSecret };
 }
 
-interface PhoneNumber {
-  id: string;
-  display_phone_number: string;
-  verified_name: string;
-}
-
 export class WhatsAppOAuthService {
   static getEmbeddedSignupConfig(): {
     appId: string;
@@ -66,48 +60,6 @@ export class WhatsAppOAuthService {
 
     const data = await response.json();
     return data.access_token;
-  }
-
-  static async getBusinessPhoneNumbers(
-    accessToken: string,
-    waBusinessAccountId: string,
-  ): Promise<PhoneNumber[]> {
-    const url = `${GRAPH_API_BASE}/${waBusinessAccountId}/phone_numbers`;
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new OAuthExchangeError(
-        `Failed to get phone numbers: ${error?.error?.message || response.statusText}`,
-      );
-    }
-
-    const data = await response.json();
-    return data.data || [];
-  }
-
-  static async getSharedWABAId(
-    accessToken: string,
-  ): Promise<string | null> {
-    const url = `${GRAPH_API_BASE}/debug_token?input_token=${accessToken}`;
-    const config = getWhatsAppConfig();
-    if (!config) return null;
-
-    const appToken = `${config.appId}|${config.appSecret}`;
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${appToken}` },
-    });
-
-    if (!response.ok) return null;
-
-    const data = await response.json();
-    const granularScopes = data?.data?.granular_scopes || [];
-    const waScope = granularScopes.find(
-      (s: { scope: string }) => s.scope === "whatsapp_business_management",
-    );
-    return waScope?.target_ids?.[0] || null;
   }
 
   static encodeState(data: { userId: string; returnTo: string }): string {
