@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ActivityStatusBanner } from "@/components/ui/activity-status-banner";
 import { useAccounts } from "@/features/email/hooks/use-accounts";
+import { updateEmailAccountPrompt } from "@/features/email/services/email-settings-client-service";
 import {
   DEFAULT_EMAIL_CATEGORIZATION_PROMPT,
   DEFAULT_WHATSAPP_CATEGORIZATION_PROMPT,
@@ -73,9 +74,13 @@ function useWhatsAppImportStatus(accountId: string | null, sourceType: SourceTab
 function AccountProjectsPanel({
   accountId,
   sourceType,
+  currentPrompt,
+  defaultPrompt,
 }: {
   accountId: string;
   sourceType: SourceTab;
+  currentPrompt: string | null;
+  defaultPrompt: string;
 }) {
   const { trigger, triggering } = useTriggerPipeline();
   const { importing: waImporting, messagesImported } = useWhatsAppImportStatus(accountId, sourceType);
@@ -91,16 +96,40 @@ function AccountProjectsPanel({
 
   const { projects, loading: projectsLoading, refetch: refetchProjects, updateProject } = useProjects(accountId, isActive, sourceType);
 
-  const handleDisplayNameUpdate = useCallback(async (id: string, newName: string) => {
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [prompt, setPrompt] = useState(currentPrompt || defaultPrompt);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setPrompt(currentPrompt || defaultPrompt);
+  }, [currentPrompt, defaultPrompt]);
+
+  const isEdited = prompt.trim() !== (currentPrompt || defaultPrompt).trim();
+
+  const handleSavePrompt = async () => {
+    setSaving(true);
     try {
-      const res = await fetch(`/api/projects/${id}`, {
+      const value = prompt.trim() === defaultPrompt.trim() ? null : prompt;
+      if (sourceType === "EMAIL") {
+        await updateEmailAccountPrompt(accountId, value);
+      } else {
+        await updateWhatsAppAccountPrompt(accountId, value);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDisplayNameUpdate = useCallback(async (id: string, newName: string) => {
+    updateProject(id, { displayName: newName });
+    try {
+      await fetch(`/api/projects/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ displayName: newName }),
       });
-      if (res.ok) {
-        updateProject(id, { displayName: newName });
-      }
     } catch {
       // silently fail
     }
@@ -145,7 +174,21 @@ function AccountProjectsPanel({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setPromptOpen((v) => !v)}
+          className="flex items-center gap-2 text-sm transition-colors duration-200 hover:opacity-80"
+        >
+          <Wand2 className="h-4 w-4 text-info" />
+          <span className="text-info">Edit categorization prompt</span>
+          <ChevronDown
+            className={cn(
+              "h-3.5 w-3.5 text-info transition-transform duration-200",
+              promptOpen && "rotate-180",
+            )}
+          />
+        </button>
         <Button
           onClick={handleRunAnalysis}
           disabled={triggering || isBusy}
@@ -154,6 +197,36 @@ function AccountProjectsPanel({
           {waImporting ? "Syncing..." : isSyncing ? "Syncing..." : isRunning ? "Running..." : "Run Analysis"}
         </Button>
       </div>
+
+      {promptOpen && (
+        <div className="space-y-2">
+          <Textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            rows={12}
+            className="text-xs leading-relaxed"
+          />
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={handleSavePrompt}
+              disabled={!isEdited || saving}
+              size="sm"
+              variant="outline"
+            >
+              {saving ? "Saving..." : "Save prompt"}
+            </Button>
+            {prompt.trim() !== defaultPrompt.trim() && (
+              <button
+                type="button"
+                onClick={() => setPrompt(defaultPrompt)}
+                className="text-xs text-muted-foreground transition-colors duration-200 hover:text-foreground"
+              >
+                Reset to default
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <ActivityStatusBanner
         syncStatus={syncStatus}
@@ -462,7 +535,12 @@ export function ProjectsContainer() {
             </select>
           )}
           {emailAccountId && (
-            <AccountProjectsPanel accountId={emailAccountId} sourceType="EMAIL" />
+            <AccountProjectsPanel
+              accountId={emailAccountId}
+              sourceType="EMAIL"
+              currentPrompt={emailAccounts.find((a) => a.id === emailAccountId)?.categorizationPrompt ?? null}
+              defaultPrompt={DEFAULT_EMAIL_CATEGORIZATION_PROMPT}
+            />
           )}
         </div>
       )}
@@ -485,7 +563,12 @@ export function ProjectsContainer() {
             </select>
           )}
           {waAccountId && (
-            <AccountProjectsPanel accountId={waAccountId} sourceType="WHATSAPP" />
+            <AccountProjectsPanel
+              accountId={waAccountId}
+              sourceType="WHATSAPP"
+              currentPrompt={waAccounts.find((a) => a.id === waAccountId)?.categorizationPrompt ?? null}
+              defaultPrompt={DEFAULT_WHATSAPP_CATEGORIZATION_PROMPT}
+            />
           )}
         </div>
       )}

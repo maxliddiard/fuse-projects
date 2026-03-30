@@ -7,6 +7,7 @@ interface EmailAccount {
   emailAddress: string;
   displayName: string | null;
   status: string;
+  categorizationPrompt: string | null;
   createdAt: string;
 }
 

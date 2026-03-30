@@ -111,8 +111,7 @@ export function ProjectCard({ project, onDisplayNameUpdate }: ProjectCardProps) 
       ? identifier
       : null;
 
-  const hasResolvedName = !!(project.displayName && project.displayName !== project.phoneNumber && project.displayName !== project.groupJid);
-  const canEditName = !hasResolvedName && !!identifier;
+  const canEditName = !!identifier;
 
   return (
     <div className="border border-border bg-card p-5">

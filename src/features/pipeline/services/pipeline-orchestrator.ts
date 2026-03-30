@@ -42,6 +42,11 @@ export class PipelineOrchestrator {
         },
       });
 
+      await prisma.discoveredAccount.updateMany({
+        where: { emailAccountId },
+        data: { category: null, categoryReason: null, categorizedAt: null },
+      });
+
       const categorizationStart = performance.now();
       const { categorized: accountsCategorized, autoSkipped: autoSkippedCount } =
         await AccountCategorizationService.categorizeAccounts(emailAccountId);
@@ -119,6 +124,11 @@ export class PipelineOrchestrator {
           accountsFound,
           discoveryMs,
         },
+      });
+
+      await prisma.discoveredAccount.updateMany({
+        where: { whatsAppAccountId },
+        data: { category: null, categoryReason: null, categorizedAt: null },
       });
 
       const categorizationStart = performance.now();
