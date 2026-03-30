@@ -12,7 +12,7 @@ model User {
   email            String?           @unique
   password         String?
   emailVerifiedAt  DateTime?
-  historySyncDays  Int               @default(90)
+  historySyncDays  Int               @default(60)
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   emailAccounts    EmailAccount[]

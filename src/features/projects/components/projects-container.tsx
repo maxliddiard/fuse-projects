@@ -1,10 +1,11 @@
 "use client";
 
 import { ChevronDown, Mail, MessageCircle, Wand2 } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ActivityStatusBanner } from "@/components/ui/activity-status-banner";
 import { useAccounts } from "@/features/email/hooks/use-accounts";
@@ -12,7 +13,9 @@ import {
   DEFAULT_EMAIL_CATEGORIZATION_PROMPT,
   DEFAULT_WHATSAPP_CATEGORIZATION_PROMPT,
 } from "@/features/pipeline/constants";
+import { HistoryImportStep } from "@/features/whatsapp/components/history-import-step";
 import { useWhatsAppAccounts } from "@/features/whatsapp/hooks/use-whatsapp-accounts";
+import { updateWhatsAppAccountPrompt } from "@/features/whatsapp/services/whatsapp-settings-client-service";
 import { useSyncStatus } from "@/features/email/hooks/use-sync-status";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +27,52 @@ import { ProjectCard } from "./project-card";
 
 type SourceTab = "EMAIL" | "WHATSAPP";
 
+function useWhatsAppImportStatus(accountId: string | null, sourceType: SourceTab) {
+  const [importing, setImporting] = useState(false);
+  const [messagesImported, setMessagesImported] = useState(0);
+
+  const poll = useCallback(async () => {
+    if (!accountId || sourceType !== "WHATSAPP") return false;
+    try {
+      const res = await fetch(`/api/whatsapp/history/status?accountId=${accountId}`);
+      if (!res.ok) { setImporting(false); return false; }
+      const data = await res.json();
+      const active = data.status === "connected" || data.status === "syncing" || data.status === "waiting_qr";
+      setImporting(active);
+      if (active) setMessagesImported(data.messagesImported ?? 0);
+      return active;
+    } catch {
+      setImporting(false);
+      return false;
+    }
+  }, [accountId, sourceType]);
+
+  useEffect(() => {
+    if (!accountId || sourceType !== "WHATSAPP") return;
+
+    let cancelled = false;
+    let intervalId: NodeJS.Timeout | null = null;
+
+    poll().then((active) => {
+      if (cancelled || !active) return;
+      intervalId = setInterval(async () => {
+        const stillActive = await poll();
+        if (!stillActive && intervalId) {
+          clearInterval(intervalId);
+          intervalId = null;
+        }
+      }, 2000);
+    });
+
+    return () => {
+      cancelled = true;
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [accountId, sourceType, poll]);
+
+  return { importing, messagesImported };
+}
+
 function AccountProjectsPanel({
   accountId,
   sourceType,
@@ -32,16 +81,51 @@ function AccountProjectsPanel({
   sourceType: SourceTab;
 }) {
   const { trigger, triggering } = useTriggerPipeline();
-  const { run, startPolling: startPipelinePolling } = usePipelineStatus(accountId);
+  const { run, startPolling: startPipelinePolling, refetch: refetchPipeline } = usePipelineStatus(accountId);
   const { status: syncStatus, startPolling: startSyncPolling } = useSyncStatus(
     sourceType === "EMAIL" ? accountId : null,
   );
 
+  const { importing: waImporting, messagesImported } = useWhatsAppImportStatus(accountId, sourceType);
+
   const isRunning = run?.status === "RUNNING";
   const isSyncing = syncStatus?.syncStatus === "SYNCING";
+  const isBusy = isRunning || isSyncing || waImporting;
   const isActive = isRunning || isSyncing;
 
-  const { projects, loading: projectsLoading } = useProjects(accountId, isActive, sourceType);
+  const { projects, loading: projectsLoading, refetch: refetchProjects } = useProjects(accountId, isActive, sourceType);
+
+  const prevRunStatusRef = useRef<string | undefined>();
+  useEffect(() => {
+    const current = run?.status;
+    if (prevRunStatusRef.current === "RUNNING" && current && current !== "RUNNING") {
+      refetchProjects(true);
+    }
+    prevRunStatusRef.current = current;
+  }, [run?.status, refetchProjects]);
+
+  const prevWaImportingRef = useRef(false);
+  useEffect(() => {
+    if (prevWaImportingRef.current && !waImporting) {
+      toast.success("WhatsApp connected — analyzing your conversations…");
+      let retries = 0;
+      let cancelled = false;
+      const tryFetch = async () => {
+        const current = await refetchPipeline();
+        if (cancelled) return;
+        if (current?.status === "RUNNING") {
+          startPipelinePolling();
+        } else if (retries < 8) {
+          retries++;
+          setTimeout(tryFetch, 3000);
+        }
+      };
+      tryFetch();
+      prevWaImportingRef.current = waImporting;
+      return () => { cancelled = true; };
+    }
+    prevWaImportingRef.current = waImporting;
+  }, [waImporting, refetchPipeline, startPipelinePolling]);
 
   const handleRunAnalysis = async () => {
     await trigger(accountId);
@@ -54,24 +138,40 @@ function AccountProjectsPanel({
       <div className="flex items-center justify-end">
         <Button
           onClick={handleRunAnalysis}
-          disabled={triggering || isRunning || isSyncing}
+          disabled={triggering || isBusy}
           className="bg-info text-info-foreground hover:bg-info/90"
         >
-          {isSyncing ? "Syncing..." : isRunning ? "Running..." : "Run Analysis"}
+          {waImporting ? "Syncing..." : isSyncing ? "Syncing..." : isRunning ? "Running..." : "Run Analysis"}
         </Button>
       </div>
 
-      {sourceType === "EMAIL" && (
-        <ActivityStatusBanner syncStatus={syncStatus} pipelineRun={run} />
+      {waImporting && (
+        <div className="border border-info/20 bg-info/10 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <LoadingSpinner size="sm" className="border-info" />
+            <p className="text-sm text-foreground">
+              Syncing messages…{" "}
+              {messagesImported > 0 && `(${messagesImported} imported)`}
+            </p>
+          </div>
+        </div>
       )}
+
+      <ActivityStatusBanner syncStatus={syncStatus} pipelineRun={run} />
 
       {projectsLoading ? (
         <p className="text-sm text-muted-foreground">Loading projects...</p>
-      ) : projects.length === 0 && !isRunning && !isSyncing ? (
+      ) : projects.length === 0 && !isBusy ? (
         <div className="border border-border bg-card p-6 text-center">
           <p className="text-sm text-muted-foreground">
             No accounts discovered yet. Click &quot;Run Analysis&quot; to analyze your{" "}
             {sourceType === "WHATSAPP" ? "WhatsApp conversations" : "email"}.
+          </p>
+        </div>
+      ) : projects.length === 0 && waImporting ? (
+        <div className="border border-border bg-card p-6 text-center">
+          <p className="text-sm text-muted-foreground">
+            Your WhatsApp conversations will be analyzed automatically once the import completes.
           </p>
         </div>
       ) : (
@@ -173,23 +273,44 @@ function ConnectEmailPanel() {
   );
 }
 
-function ConnectWhatsAppPanel() {
+function ConnectWhatsAppPanel({
+  onConnected,
+  onImportStarted,
+}: {
+  onConnected: () => void;
+  onImportStarted?: () => void;
+}) {
   const [promptOpen, setPromptOpen] = useState(false);
   const [prompt, setPrompt] = useState(DEFAULT_WHATSAPP_CATEGORIZATION_PROMPT);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const isEdited = prompt.trim() !== DEFAULT_WHATSAPP_CATEGORIZATION_PROMPT.trim();
 
-  return (
-    <div className="flex flex-col items-center py-12 text-center">
-      <MessageCircle className="h-10 w-10 text-muted-foreground/40" />
-      <h2 className="mt-4 text-xl font-normal tracking-tight text-foreground">
-        Connect WhatsApp
-      </h2>
-      <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-        Link your WhatsApp account to discover projects from your conversations.
-      </p>
+  const handleComplete = async (accountId: string) => {
+    if (isEdited) {
+      await updateWhatsAppAccountPrompt(accountId, prompt).catch(() => {});
+    }
+    await fetch("/api/pipeline/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId }),
+    }).catch(() => {});
+    onConnected();
+  };
 
-      <div className="mt-6 w-full max-w-md space-y-4">
+  return (
+    <div>
+      <div className={isSyncing ? "hidden" : "flex flex-col items-center py-12 text-center"}>
+        <MessageCircle className="h-10 w-10 text-muted-foreground/40" />
+        <h2 className="mt-4 text-xl font-normal tracking-tight text-foreground">
+          Connect WhatsApp
+        </h2>
+        <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+          Link your WhatsApp account to discover projects from your conversations.
+        </p>
+      </div>
+
+      <div className={isSyncing ? "hidden" : "mx-auto mt-6 w-full max-w-md space-y-4"}>
         <button
           type="button"
           onClick={() => setPromptOpen((v) => !v)}
@@ -226,11 +347,35 @@ function ConnectWhatsAppPanel() {
             )}
           </div>
         )}
+      </div>
 
-        <Link href="/settings/email" className={cn(buttonVariants(), "w-full max-w-xs")}>
-          <MessageCircle className="mr-2 h-4 w-4" />
-          Connect WhatsApp
-        </Link>
+      <div className={isSyncing ? "space-y-6" : "mt-4 flex justify-center"}>
+        {isSyncing && (
+          <div key="sync-btn" className="flex items-center justify-end">
+            <Button
+              disabled
+              className="bg-info text-info-foreground hover:bg-info/90"
+            >
+              Syncing...
+            </Button>
+          </div>
+        )}
+
+        <HistoryImportStep
+          key="import"
+          onComplete={handleComplete}
+          onSyncStarted={() => { setIsSyncing(true); onImportStarted?.(); }}
+          buttonLabel="Connect WhatsApp"
+          showStopButton={!isSyncing}
+        />
+
+        {isSyncing && (
+          <div key="sync-card" className="border border-border bg-card p-6 text-center">
+            <p className="text-sm text-muted-foreground">
+              Your WhatsApp conversations will be analyzed automatically once the import completes.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -238,19 +383,28 @@ function ConnectWhatsAppPanel() {
 
 export function ProjectsContainer() {
   const { accounts: emailAccounts, loading: emailLoading } = useAccounts();
-  const { accounts: waAccounts, loading: waLoading } = useWhatsAppAccounts();
+  const { accounts: waAccounts, loading: waLoading, refetch: refetchWa } = useWhatsAppAccounts();
   const [activeTab, setActiveTab] = useState<SourceTab>("EMAIL");
   const [selectedEmailId, setSelectedEmailId] = useState<string | null>(null);
   const [selectedWaId, setSelectedWaId] = useState<string | null>(null);
+  const [waImporting, setWaImporting] = useState(false);
 
   const accountsLoading = emailLoading || waLoading;
+  const hasEmail = emailAccounts.length > 0;
+  const hasWhatsApp = waAccounts.length > 0;
+
+  const autoTabSelectedRef = useRef(false);
+  useEffect(() => {
+    if (accountsLoading || autoTabSelectedRef.current) return;
+    autoTabSelectedRef.current = true;
+    if (!hasEmail && hasWhatsApp) {
+      setActiveTab("WHATSAPP");
+    }
+  }, [accountsLoading, hasEmail, hasWhatsApp]);
 
   if (accountsLoading) {
     return <p className="text-sm text-muted-foreground">Loading accounts...</p>;
   }
-
-  const hasEmail = emailAccounts.length > 0;
-  const hasWhatsApp = waAccounts.length > 0;
 
   if (!hasEmail && !hasWhatsApp) {
     return (
@@ -338,7 +492,14 @@ export function ProjectsContainer() {
         </div>
       )}
 
-      {activeTab === "WHATSAPP" && !hasWhatsApp && <ConnectWhatsAppPanel />}
+      {!hasWhatsApp && (activeTab === "WHATSAPP" || waImporting) && (
+        <div className={activeTab !== "WHATSAPP" ? "hidden" : ""}>
+          <ConnectWhatsAppPanel
+            onConnected={refetchWa}
+            onImportStarted={() => setWaImporting(true)}
+          />
+        </div>
+      )}
     </div>
   );
 }

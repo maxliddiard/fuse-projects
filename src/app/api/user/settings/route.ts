@@ -14,7 +14,7 @@ export async function GET() {
     select: { historySyncDays: true },
   });
 
-  return NextResponse.json({ historySyncDays: user?.historySyncDays ?? 90 });
+  return NextResponse.json({ historySyncDays: user?.historySyncDays ?? 60 });
 }
 
 export async function PATCH(request: NextRequest) {

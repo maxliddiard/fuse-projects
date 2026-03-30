@@ -8,6 +8,7 @@ import makeWASocket, {
   type WASocket,
 } from "@whiskeysockets/baileys";
 import prisma from "@/lib/prisma/client";
+import { PipelineOrchestrator } from "@/features/pipeline/server";
 
 import { HistorySyncService } from "./history-sync-service";
 
@@ -51,7 +52,7 @@ class BaileysSessionManagerSingleton {
       where: { id: userId },
       select: { historySyncDays: true },
     });
-    const syncDays = user?.historySyncDays ?? 90;
+    const syncDays = user?.historySyncDays ?? 60;
     const historyService = new HistorySyncService(syncDays);
 
     const session: Session = {
@@ -205,6 +206,10 @@ class BaileysSessionManagerSingleton {
       } catch {
         // Account may have been deleted
       }
+
+      PipelineOrchestrator.runForWhatsAppAccount(session.accountId).catch((err) => {
+        console.error("WhatsApp pipeline failed after idle completion:", err);
+      });
 
       await this.disconnectSession(session.accountId);
     }, SYNC_IDLE_TIMEOUT_MS);

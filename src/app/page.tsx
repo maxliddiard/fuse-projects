@@ -30,7 +30,7 @@ function Dashboard() {
 
 export default function Home() {
   const { accounts: emailAccounts, loading: emailLoading, refetch } = useEmailAccounts();
-  const { accounts: waAccounts, loading: waLoading } = useWhatsAppAccounts();
+  const { accounts: waAccounts, loading: waLoading, refetch: refetchWa } = useWhatsAppAccounts();
   const searchParams = useSearchParams();
 
   const loading = emailLoading || waLoading;
@@ -57,7 +57,7 @@ export default function Home() {
       ) : hasAnyAccount ? (
         <Dashboard />
       ) : (
-        <ConnectEmailPrompt />
+        <ConnectEmailPrompt onWhatsAppConnected={refetchWa} />
       )}
     </AppLayout>
   );

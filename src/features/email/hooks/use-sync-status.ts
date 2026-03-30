@@ -53,14 +53,29 @@ export function useSyncStatus(
     }, 2000);
   }, [fetchStatus, onComplete]);
 
+  const retryRef = useRef<NodeJS.Timeout | null>(null);
+
   useEffect(() => {
-    fetchStatus().then((current) => {
+    let cancelled = false;
+    let retries = 0;
+    const maxRetries = 4;
+
+    const tryFetch = async () => {
+      const current = await fetchStatus();
+      if (cancelled) return;
       if (current?.syncStatus === "SYNCING") {
         startPolling();
+      } else if (retries < maxRetries) {
+        retries++;
+        retryRef.current = setTimeout(tryFetch, 2500);
       }
-    });
+    };
+
+    tryFetch();
 
     return () => {
+      cancelled = true;
+      if (retryRef.current) clearTimeout(retryRef.current);
       if (intervalRef.current) clearInterval(intervalRef.current);
       intervalRef.current = null;
     };

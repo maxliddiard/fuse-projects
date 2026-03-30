@@ -2,6 +2,13 @@ import type { HistorySessionStatus, WhatsAppAccountDTO } from "../types";
 
 export type { HistorySessionStatus, WhatsAppAccountDTO };
 
+export class SessionGoneError extends Error {
+  constructor() {
+    super("Session no longer exists");
+    this.name = "SessionGoneError";
+  }
+}
+
 export async function startHistoryImport(): Promise<{ accountId: string; status: string }> {
   const response = await fetch("/api/whatsapp/history/start", { method: "POST" });
   if (!response.ok) {
@@ -14,6 +21,7 @@ export async function startHistoryImport(): Promise<{ accountId: string; status:
 export async function getHistoryStatus(accountId: string): Promise<HistorySessionStatus> {
   const response = await fetch(`/api/whatsapp/history/status?accountId=${accountId}`);
   if (!response.ok) {
+    if (response.status === 404) throw new SessionGoneError();
     const data = await response.json();
     throw new Error(data.error || "Failed to get history status");
   }
