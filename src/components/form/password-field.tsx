@@ -2,29 +2,29 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import React, { useState } from "react";
-import type { FieldValues, UseFormRegister } from "react-hook-form";
+import type { FieldValues, Path, UseFormRegister } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-interface PasswordFieldProps {
-  id: string;
+interface PasswordFieldProps<T extends FieldValues = FieldValues> {
+  id: Path<T>;
   label: string;
   error?: string;
   value?: string;
   onChange?: (_e: React.ChangeEvent<HTMLInputElement>) => void;
-  register?: UseFormRegister<FieldValues>;
+  register?: UseFormRegister<T>;
 }
 
-export function PasswordField({
+export function PasswordField<T extends FieldValues = FieldValues>({
   id,
   label,
   error,
   value,
   onChange,
   register,
-}: PasswordFieldProps) {
+}: PasswordFieldProps<T>) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (

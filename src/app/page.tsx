@@ -17,7 +17,7 @@ function Dashboard() {
     <main className="mx-auto max-w-4xl px-8 py-12">
       <PageHeader
         title="Projects"
-        description="Discovered accounts from your connected inboxes, categorized by relationship type."
+        description="Discovered accounts from your connected conversations, categorized by relationship type."
         size="sm"
       />
 

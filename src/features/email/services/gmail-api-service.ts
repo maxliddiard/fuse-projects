@@ -79,7 +79,7 @@ export class GmailApiService {
 
   async getMessageMetadataBatch(messageIds: string[], concurrency = 100) {
     const throttleMs = messageIds.length > 1000 ? 200 : 50;
-    const results: Awaited<ReturnType<typeof this.gmail.users.messages.get>>[] = [];
+    const results: Awaited<ReturnType<GmailApiService["getMessageBatch"]>> = [];
 
     for (let i = 0; i < messageIds.length; i += concurrency) {
       const chunk = messageIds.slice(i, i + concurrency);

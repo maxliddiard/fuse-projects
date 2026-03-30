@@ -4,7 +4,7 @@ import { ChevronDown, Mail, MessageCircle, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ActivityStatusBanner } from "@/components/ui/activity-status-banner";
 import { useAccounts } from "@/features/email/hooks/use-accounts";
@@ -227,12 +227,10 @@ function ConnectWhatsAppPanel() {
           </div>
         )}
 
-        <Button asChild className="w-full max-w-xs">
-          <Link href="/settings/email" className="inline-flex items-center justify-center">
-            <MessageCircle className="mr-2 h-4 w-4" />
-            Connect WhatsApp
-          </Link>
-        </Button>
+        <Link href="/settings/email" className={cn(buttonVariants(), "w-full max-w-xs")}>
+          <MessageCircle className="mr-2 h-4 w-4" />
+          Connect WhatsApp
+        </Link>
       </div>
     </div>
   );
