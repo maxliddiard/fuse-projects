@@ -13,21 +13,30 @@ const STAGE_LABELS: Record<string, string> = {
 interface ActivityStatusBannerProps {
   syncStatus: SyncStatus | null;
   pipelineRun: PipelineRunDTO | null;
+  waImporting?: boolean;
+  messagesImported?: number;
 }
 
 export function ActivityStatusBanner({
   syncStatus,
   pipelineRun,
+  waImporting,
+  messagesImported = 0,
 }: ActivityStatusBannerProps) {
   const isSyncing = syncStatus?.syncStatus === "SYNCING";
   const isScanned = syncStatus?.syncStatus === "SCANNED" && !pipelineRun;
   const isRunning = pipelineRun?.status === "RUNNING";
 
-  if (!isSyncing && !isScanned && !isRunning) return null;
+  if (!isSyncing && !isScanned && !isRunning && !waImporting) return null;
 
   const segments: string[] = [];
 
-  if (isSyncing) {
+  if (waImporting) {
+    const msg = messagesImported > 0
+      ? `Syncing messages… (${messagesImported} imported)`
+      : "Syncing messages…";
+    segments.push(msg);
+  } else if (isSyncing) {
     segments.push("Syncing emails…");
   } else if (isScanned) {
     segments.push("Preparing inbox…");

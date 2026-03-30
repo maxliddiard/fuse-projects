@@ -5,7 +5,9 @@ export class HistorySyncService {
   private messagesImported = 0;
   private messagesSkipped = 0;
   private cutoffMs: number;
-  private contactNames = new Map<string, string>();
+
+  private chatPhoneMap = new Map<string, string>();
+  private chatNameMap = new Map<string, string>();
 
   constructor(syncDays = 90) {
     const cutoff = new Date();
@@ -21,8 +23,8 @@ export class HistorySyncService {
     return jid.split("@")[0].split(":")[0];
   }
 
-  getContactName(phone: string): string | null {
-    return this.contactNames.get(phone) || null;
+  private isPhoneJid(jid: string) {
+    return jid.includes("@s.whatsapp.net") || jid.includes("@c.us");
   }
 
   async processHistoryBatch(
@@ -33,25 +35,34 @@ export class HistorySyncService {
     contacts?: Contact[],
   ): Promise<number> {
     let stored = 0;
-    const chatNameMap = new Map(chats.map((c) => [c.id, c.name || null]));
+
+    for (const chat of chats) {
+      const pnJid = (chat as Record<string, unknown>).pnJid as string | undefined;
+      if (pnJid) {
+        this.chatPhoneMap.set(chat.id, this.phoneFromJid(pnJid));
+      } else if (this.isPhoneJid(chat.id)) {
+        this.chatPhoneMap.set(chat.id, this.phoneFromJid(chat.id));
+      }
+
+      if (chat.name && !this.chatNameMap.has(chat.id)) {
+        this.chatNameMap.set(chat.id, chat.name);
+      }
+    }
 
     if (contacts) {
       for (const contact of contacts) {
+        if (contact.phoneNumber && contact.id && !this.chatPhoneMap.has(contact.id)) {
+          this.chatPhoneMap.set(contact.id, this.phoneFromJid(contact.phoneNumber));
+        }
+
         const displayName = contact.name || contact.notify || contact.verifiedName;
-        if (!displayName) continue;
-
-        const keys: string[] = [];
-        if (contact.id) keys.push(this.phoneFromJid(contact.id));
-        if (contact.phoneNumber) keys.push(contact.phoneNumber.replace(/\D/g, ""));
-
-        for (const key of keys) {
-          if (key && !this.contactNames.has(key)) {
-            this.contactNames.set(key, displayName);
-          }
+        if (displayName && contact.id && !this.chatNameMap.has(contact.id)) {
+          this.chatNameMap.set(contact.id, displayName);
         }
       }
-      console.log(`[HistorySync] Contact name map now has ${this.contactNames.size} entries`);
     }
+
+    console.log(`[HistorySync] Chat phone map: ${this.chatPhoneMap.size} entries, name map: ${this.chatNameMap.size} entries`);
 
     for (const waMsg of messages) {
       try {
@@ -85,21 +96,22 @@ export class HistorySyncService {
             create: {
               accountId,
               jid: chatJid,
-              name: chatNameMap.get(chatJid) || null,
+              name: this.chatNameMap.get(chatJid) || null,
             },
             update: {
-              name: chatNameMap.get(chatJid) || undefined,
+              name: this.chatNameMap.get(chatJid) || undefined,
             },
           });
         } else {
-          const contactPhone = this.phoneFromJid(chatJid);
+          const contactPhone = this.chatPhoneMap.get(chatJid) || this.phoneFromJid(chatJid);
           fromPhone = isFromMe ? ownPhone : contactPhone;
           toPhone = isFromMe ? contactPhone : ownPhone;
           direction = isFromMe ? "OUTBOUND" : "INBOUND";
         }
 
-        const senderPhone = isFromMe ? ownPhone : fromPhone;
-        const resolvedName = waMsg.pushName || this.contactNames.get(senderPhone) || null;
+        const resolvedName = isFromMe
+          ? null
+          : (this.chatNameMap.get(chatJid) || waMsg.pushName || null);
 
         const existing = await prisma.whatsAppMessage.findUnique({
           where: { externalId: key.id },
@@ -153,7 +165,7 @@ export class HistorySyncService {
             toPhone,
             fromName: resolvedName,
             groupJid: isGroup ? chatJid : null,
-            groupName: isGroup ? (chatNameMap.get(chatJid) || null) : null,
+            groupName: isGroup ? (this.chatNameMap.get(chatJid) || null) : null,
             direction,
             messageType,
             textBody,

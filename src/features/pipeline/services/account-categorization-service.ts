@@ -182,7 +182,10 @@ export class AccountCategorizationService {
           });
 
           const messageSummary = recentMessages
-            .map((m) => `- [${m.fromName || m.direction}] ${m.textBody || "(media message)"}`)
+            .map((m) => {
+              const label = m.direction === "OUTBOUND" ? "You" : (m.fromName || "Contact");
+              return `- [${label}] ${m.textBody || "(media message)"}`;
+            })
             .join("\n");
 
           return {

@@ -109,7 +109,7 @@ export class AccountDiscoveryService {
     const phoneStats = await prisma.$queryRawUnsafe<PhoneStats[]>(
       `SELECT
         CASE WHEN direction = 'INBOUND' THEN fromPhone ELSE toPhone END as phone,
-        MAX(fromName) as contactName,
+        MAX(CASE WHEN direction = 'INBOUND' THEN fromName ELSE NULL END) as contactName,
         COUNT(*) as messageCount,
         SUM(CASE WHEN direction = 'OUTBOUND' THEN 1 ELSE 0 END) as sentCount,
         SUM(CASE WHEN direction = 'INBOUND' THEN 1 ELSE 0 END) as receivedCount,

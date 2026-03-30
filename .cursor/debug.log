@@ -1,8 +1,0 @@
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774874193820,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774874962850,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774875878317,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774877669267,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774877884491,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774877912728,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774878827902,"hypothesisId":"H1-H2"}
-{"location":"gmail/auth/route.ts:8","message":"getAuthenticatedUser result","data":{"hasError":false,"authKeys":["user","status"],"errorVal":null,"statusVal":null},"timestamp":1774880400359,"hypothesisId":"H1-H2"}

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ActivityStatusBanner } from "@/components/ui/activity-status-banner";
 import { useAccounts } from "@/features/email/hooks/use-accounts";
@@ -145,19 +144,12 @@ function AccountProjectsPanel({
         </Button>
       </div>
 
-      {waImporting && (
-        <div className="border border-info/20 bg-info/10 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <LoadingSpinner size="sm" className="border-info" />
-            <p className="text-sm text-foreground">
-              Syncing messages…{" "}
-              {messagesImported > 0 && `(${messagesImported} imported)`}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <ActivityStatusBanner syncStatus={syncStatus} pipelineRun={run} />
+      <ActivityStatusBanner
+        syncStatus={syncStatus}
+        pipelineRun={run}
+        waImporting={waImporting}
+        messagesImported={messagesImported}
+      />
 
       {projectsLoading ? (
         <p className="text-sm text-muted-foreground">Loading projects...</p>
