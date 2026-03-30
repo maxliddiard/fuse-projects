@@ -10,7 +10,7 @@ export class HistorySyncService {
   private chatNameMap = new Map<string, string>();
   private phoneNameMap = new Map<string, string>();
 
-  constructor(syncDays = 90) {
+  constructor(syncDays = 60) {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - syncDays);
     this.cutoffMs = cutoff.getTime();
@@ -32,18 +32,6 @@ export class HistorySyncService {
 
   private isPhoneJid(jid: string) {
     return jid.includes("@s.whatsapp.net") || jid.includes("@c.us");
-  }
-
-  storeLidMapping(lid: string, pn: string) {
-    const lidKey = this.normalizeJid(lid);
-    const phone = this.phoneFromJid(pn);
-    if (phone) {
-      this.chatPhoneMap.set(lidKey, phone);
-      const name = this.chatNameMap.get(lidKey);
-      if (name && !this.phoneNameMap.has(phone)) {
-        this.phoneNameMap.set(phone, name);
-      }
-    }
   }
 
   async backfillMissingNames(accountId: string): Promise<number> {
@@ -154,11 +142,6 @@ export class HistorySyncService {
       try {
         const key = waMsg.key;
         if (!key?.remoteJid || !key.id) continue;
-
-        const remoteJidAlt = (key as Record<string, unknown>).remoteJidAlt as string | undefined;
-        if (remoteJidAlt && this.isPhoneJid(remoteJidAlt) && !this.isPhoneJid(key.remoteJid)) {
-          this.storeLidMapping(key.remoteJid, remoteJidAlt);
-        }
 
         const msgTimestamp = waMsg.messageTimestamp
           ? (typeof waMsg.messageTimestamp === "number" ? waMsg.messageTimestamp * 1000 : Number(waMsg.messageTimestamp) * 1000)

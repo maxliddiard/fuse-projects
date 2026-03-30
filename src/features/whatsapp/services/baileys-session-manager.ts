@@ -153,10 +153,6 @@ class BaileysSessionManagerSingleton {
         }
       });
 
-      sock.ev.on("lid-mapping.update", ({ lid, pn }) => {
-        session.historyService.storeLidMapping(lid, pn);
-      });
-
       sock.ev.on("messaging-history.set", async ({
         chats: newChats,
         contacts: newContacts,

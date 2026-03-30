@@ -89,7 +89,22 @@ function AccountProjectsPanel({
   const isBusy = isRunning || isSyncing || waImporting;
   const isActive = isRunning || isSyncing || waImporting;
 
-  const { projects, loading: projectsLoading, refetch: refetchProjects } = useProjects(accountId, isActive, sourceType);
+  const { projects, loading: projectsLoading, refetch: refetchProjects, updateProject } = useProjects(accountId, isActive, sourceType);
+
+  const handleDisplayNameUpdate = useCallback(async (id: string, newName: string) => {
+    try {
+      const res = await fetch(`/api/projects/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: newName }),
+      });
+      if (res.ok) {
+        updateProject(id, { displayName: newName });
+      }
+    } catch {
+      // silently fail
+    }
+  }, [updateProject]);
 
   const prevRunStatusRef = useRef<string | undefined>();
   useEffect(() => {
@@ -165,7 +180,7 @@ function AccountProjectsPanel({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {projects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
+            <ProjectCard key={project.id} project={project} onDisplayNameUpdate={handleDisplayNameUpdate} />
           ))}
         </div>
       )}

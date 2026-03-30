@@ -67,5 +67,14 @@ export function useProjects(accountId: string | null, isActive = false, sourceTy
     return () => clearInterval(interval);
   }, [fetchProjects, isActive]);
 
-  return { projects, loading, refetch: fetchProjects };
+  const updateProject = useCallback(
+    (id: string, updates: Partial<DiscoveredAccountDTO>) => {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, ...updates } : p)),
+      );
+    },
+    [],
+  );
+
+  return { projects, loading, refetch: fetchProjects, updateProject };
 }

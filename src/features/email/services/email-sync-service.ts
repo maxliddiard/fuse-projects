@@ -9,11 +9,13 @@ import { GmailApiService } from "./gmail-api-service";
 export class EmailSyncService {
   private client: GmailApiService;
   private accountId: string;
+  private syncDays: number;
   private aborted = false;
 
-  constructor(client: GmailApiService, accountId: string) {
+  constructor(client: GmailApiService, accountId: string, syncDays = 60) {
     this.client = client;
     this.accountId = accountId;
+    this.syncDays = syncDays;
   }
 
   private isAccountGoneError(error: unknown): boolean {
@@ -22,8 +24,13 @@ export class EmailSyncService {
   }
 
   static async fromAccountId(accountId: string) {
+    const account = await prisma.emailAccount.findUniqueOrThrow({
+      where: { id: accountId },
+      select: { user: { select: { historySyncDays: true } } },
+    });
+    const syncDays = account.user.historySyncDays ?? 60;
     const client = await GmailApiService.fromAccountId(accountId);
-    return new EmailSyncService(client, accountId);
+    return new EmailSyncService(client, accountId, syncDays);
   }
 
   async syncLabels() {
@@ -386,7 +393,7 @@ export class EmailSyncService {
   }
 
   async performQuickScan(): Promise<{ scanned: number }> {
-    console.log("[QuickScan] Starting sent-first metadata scan (last 90 days)...");
+    console.log(`[QuickScan] Starting sent-first metadata scan (last ${this.syncDays} days)...`);
     const scanStart = performance.now();
 
     try {
@@ -395,7 +402,6 @@ export class EmailSyncService {
         data: { syncStatus: "SYNCING" },
       });
 
-      // List only SENT message IDs from the last 90 days
       const sentIds: string[] = [];
       let pageToken: string | undefined;
       let page = 0;
@@ -403,7 +409,7 @@ export class EmailSyncService {
       do {
         page++;
         const response = await this.client.listMessages(
-          "in:sent newer_than:90d",
+          `in:sent newer_than:${this.syncDays}d`,
           500,
           pageToken,
         );
@@ -518,7 +524,7 @@ export class EmailSyncService {
     let totalSynced = 0;
 
     for (const { domain } of salesAccounts) {
-      const query = `(from:@${domain} OR to:@${domain}) newer_than:90d`;
+      const query = `(from:@${domain} OR to:@${domain}) newer_than:${this.syncDays}d`;
       let pageToken: string | undefined;
       let domainSynced = 0;
 
