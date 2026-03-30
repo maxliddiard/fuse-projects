@@ -153,6 +153,10 @@ class BaileysSessionManagerSingleton {
         }
       });
 
+      sock.ev.on("lid-mapping.update", ({ lid, pn }) => {
+        session.historyService.storeLidMapping(lid, pn);
+      });
+
       sock.ev.on("messaging-history.set", async ({
         chats: newChats,
         contacts: newContacts,
@@ -231,6 +235,8 @@ class BaileysSessionManagerSingleton {
         await session.interimPipelinePromise.catch(() => {});
       }
 
+      await session.historyService.backfillMissingNames(session.accountId);
+
       try {
         await prisma.whatsAppAccount.update({
           where: { id: session.accountId },
@@ -281,6 +287,10 @@ class BaileysSessionManagerSingleton {
     }
     if (session.interimTimeoutId) {
       clearTimeout(session.interimTimeoutId);
+    }
+
+    if (!session.accountId.startsWith("pending_")) {
+      await session.historyService.backfillMissingNames(session.accountId);
     }
 
     try {

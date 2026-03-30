@@ -23,5 +23,7 @@ export const DEFAULT_WHATSAPP_CATEGORIZATION_PROMPT = `You are a communication a
 
 export const WHATSAPP_CATEGORIZATION_FORMAT_SUFFIX = `
 
+Also extract the contact's name from the conversation if possible (e.g. from greetings, sign-offs, or how the user addresses them). If you cannot determine the name, set contactName to null.
+
 Respond with ONLY a valid JSON array, one entry per contact/group in the same order:
-[{"identifier": "+1234567890 or group-jid", "category": "SALES"|"INVESTOR"|"SUPPLIER"|"MANAGEMENT"|"OTHER", "reason": "brief explanation"}, ...]`;
+[{"identifier": "+1234567890 or group-jid", "category": "SALES"|"INVESTOR"|"SUPPLIER"|"MANAGEMENT"|"OTHER", "reason": "brief explanation", "contactName": "Person Name" or null}, ...]`;

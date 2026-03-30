@@ -95,7 +95,7 @@ export function HistoryImportStep({
           if (s.status === "completed") {
             stopPolling();
             await stopHistoryImport(s.accountId).catch(() => {});
-            toast.success(`History imported: ${s.messagesImported} messages`);
+            toast.success("WhatsApp connected — analyzing your conversations…");
             onComplete(s.accountId);
           } else if (s.status === "failed") {
             stopPolling();
@@ -105,7 +105,7 @@ export function HistoryImportStep({
           if (err instanceof SessionGoneError) {
             stopPolling();
             const currentId = pollingIdRef.current || accountId;
-            toast.success("WhatsApp history imported — analyzing your conversations…");
+            toast.success("WhatsApp connected — analyzing your conversations…");
             onComplete(currentId);
           }
         }

@@ -19,10 +19,13 @@ export interface PipelineRunDTO {
 export function usePipelineStatus(
   accountId: string | null,
   onComplete?: () => void,
+  suppressCompletionToast = false,
 ) {
   const [run, setRun] = useState<PipelineRunDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const suppressRef = useRef(suppressCompletionToast);
+  suppressRef.current = suppressCompletionToast;
 
   const fetchStatus = useCallback(async () => {
     if (!accountId) return null;
@@ -52,7 +55,9 @@ export function usePipelineStatus(
           intervalRef.current = null;
         }
 
-        if (current?.status === "COMPLETED") {
+        if (suppressRef.current) {
+          onComplete?.();
+        } else if (current?.status === "COMPLETED") {
           toast.success(
             `Analysis complete — ${current.accountsFound} accounts found, ${current.accountsCategorized} categorized, ${current.salesExplored} sales analyzed`,
           );

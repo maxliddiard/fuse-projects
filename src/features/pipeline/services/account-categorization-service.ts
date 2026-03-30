@@ -26,6 +26,7 @@ interface CategorizationResult {
   identifier: string;
   category: ProjectCategory;
   reason: string;
+  contactName?: string | null;
 }
 
 interface DomainWithEmails {
@@ -206,9 +207,17 @@ export class AccountCategorizationService {
         const category = result?.category ?? "OTHER";
         const reason = result?.reason ?? "Contact missing from batch response — defaulted to OTHER";
 
+        const needsName = !item.contactName || item.contactName === item.phoneNumber;
+        const aiName = result?.contactName || null;
+
         await prisma.discoveredAccount.update({
           where: { id: item.accountId },
-          data: { category, categoryReason: reason, categorizedAt: now },
+          data: {
+            category,
+            categoryReason: reason,
+            categorizedAt: now,
+            ...(needsName && aiName ? { displayName: aiName } : {}),
+          },
         });
 
         categorized++;
@@ -297,7 +306,7 @@ function parseBatchResponse(
   }
 
   try {
-    const parsed: Array<{ domain?: string; identifier?: string; category?: string; reason?: string }> =
+    const parsed: Array<{ domain?: string; identifier?: string; category?: string; reason?: string; contactName?: string | null }> =
       JSON.parse(jsonMatch[0]);
 
     if (!Array.isArray(parsed)) {
@@ -315,6 +324,7 @@ function parseBatchResponse(
         identifier: key,
         category,
         reason: item.reason || "No reason provided",
+        contactName: item.contactName || null,
       });
     }
 

@@ -2,8 +2,6 @@
 
 import { ChevronDown, Mail, MessageCircle, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ActivityStatusBanner } from "@/components/ui/activity-status-banner";
@@ -80,12 +78,11 @@ function AccountProjectsPanel({
   sourceType: SourceTab;
 }) {
   const { trigger, triggering } = useTriggerPipeline();
-  const { run, startPolling: startPipelinePolling, refetch: refetchPipeline } = usePipelineStatus(accountId);
+  const { importing: waImporting, messagesImported } = useWhatsAppImportStatus(accountId, sourceType);
+  const { run, startPolling: startPipelinePolling, refetch: refetchPipeline } = usePipelineStatus(accountId, undefined, waImporting);
   const { status: syncStatus, startPolling: startSyncPolling } = useSyncStatus(
     sourceType === "EMAIL" ? accountId : null,
   );
-
-  const { importing: waImporting, messagesImported } = useWhatsAppImportStatus(accountId, sourceType);
 
   const isRunning = run?.status === "RUNNING";
   const isSyncing = syncStatus?.syncStatus === "SYNCING";
@@ -106,7 +103,6 @@ function AccountProjectsPanel({
   const prevWaImportingRef = useRef(false);
   useEffect(() => {
     if (prevWaImportingRef.current && !waImporting) {
-      toast.success("WhatsApp connected — analyzing your conversations…");
       let retries = 0;
       let cancelled = false;
       const tryFetch = async () => {
@@ -282,11 +278,6 @@ function ConnectWhatsAppPanel({
     if (isEdited) {
       await updateWhatsAppAccountPrompt(accountId, prompt).catch(() => {});
     }
-    await fetch("/api/pipeline/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accountId }),
-    }).catch(() => {});
     onConnected();
   };
 
